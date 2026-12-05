@@ -33,12 +33,13 @@ public class AiClientService {
             @Value("${devpilot.ai.embedding-model}") String embeddingModel,
             @Value("${devpilot.ai.embedding-dimensions:768}") int embeddingDimensions
     ) {
+        String normalizedBaseUrl = baseUrl == null ? "" : baseUrl.trim().replaceAll("/+$", "");
         this.webClient = builder
-                .baseUrl(baseUrl)
+                .baseUrl(normalizedBaseUrl)
                 .codecs(c -> c.defaultCodecs().maxInMemorySize(16 * 1024 * 1024))
                 .build();
         this.objectMapper = objectMapper;
-        this.baseUrl = baseUrl == null ? "" : baseUrl;
+        this.baseUrl = normalizedBaseUrl;
         this.apiKey = apiKey;
         this.chatModel = chatModel;
         this.embeddingModel = embeddingModel;
