@@ -6,9 +6,13 @@ export function Header({
   selectedBranch,
   onBranchChange,
   onSyncBranch,
+  syncing,
   activeTab,
   onTabChange,
 }) {
+  const currentBranch = branches.find((b) => b.branchName === selectedBranch);
+  const syncStatus = syncing ? 'SYNCING' : currentBranch?.syncStatus;
+
   return (
     <header
       style={{
@@ -40,7 +44,7 @@ export function Header({
             <select
               value={selectedBranch}
               onChange={(e) => onBranchChange(e.target.value)}
-              style={{ background: 'transparent', color: '#e2e8f0', border: 'none', outline: 'none' }}
+              style={{ background: '#1e293b', color: '#e2e8f0', border: 'none', outline: 'none' }}
             >
               <option value={selectedRepo.defaultBranch}>{selectedRepo.defaultBranch}</option>
               {branches
@@ -53,10 +57,21 @@ export function Header({
             </select>
             <button
               onClick={onSyncBranch}
-              title="Sync branch"
-              style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer', display: 'flex' }}
+              disabled={syncing}
+              title="Sync & index branch"
+              style={{
+                background: 'transparent',
+                border: 'none',
+                color: syncing ? '#60a5fa' : '#94a3b8',
+                cursor: syncing ? 'wait' : 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.3rem',
+                fontSize: '0.75rem',
+              }}
             >
               <RefreshCw size={13} />
+              <span>{syncStatus || 'SYNC'}</span>
             </button>
           </div>
         )}

@@ -141,7 +141,7 @@ public class RepoSyncService {
             branch.setHeadSha(headSha);
             branch.setSyncStatus("READY");
             branch.setTotalFiles(processedFiles);
-            branch.setTotalChunks(branch.getTotalChunks() + chunksCreated);
+            branch.setTotalChunks(codeSearchService.countChunksForBranch(branch.getId()));
             branch.setLastSyncedAt(Instant.now());
             repoBranchRepository.save(branch);
 

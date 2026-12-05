@@ -7,7 +7,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.ResponseCookie;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientService;
@@ -63,16 +62,12 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
         user = userRepository.save(user);
 
         String jwt = jwtService.generateToken(user.getId(), user.getUsername());
-        boolean isHttps = frontendUrl.startsWith("https://");
-        ResponseCookie cookie = ResponseCookie.from(JwtAuthFilter.AUTH_COOKIE_NAME, jwt)
-                .httpOnly(true)
-                .secure(isHttps)
-                .sameSite(isHttps ? "None" : "Lax")
-                .path("/")
-                .maxAge(7 * 24 * 60 * 60)
-                .build();
-        response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+        String normalizedFrontendUrl = JwtAuthFilter.normalizeFrontendUrl(frontendUrl);
+        response.addHeader(
+                HttpHeaders.SET_COOKIE,
+                JwtAuthFilter.buildAuthCookie(jwt, normalizedFrontendUrl, 7L * 24 * 60 * 60).toString()
+        );
 
-        response.sendRedirect(frontendUrl + "/dashboard");
+        response.sendRedirect(normalizedFrontendUrl + "/dashboard");
     }
 }

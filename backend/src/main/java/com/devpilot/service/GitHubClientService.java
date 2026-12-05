@@ -20,6 +20,7 @@ public class GitHubClientService {
         this.webClient = builder
                 .baseUrl("https://api.github.com")
                 .defaultHeader(HttpHeaders.ACCEPT, "application/vnd.github+json")
+                .codecs(c -> c.defaultCodecs().maxInMemorySize(16 * 1024 * 1024))
                 .build();
     }
 
@@ -70,8 +71,8 @@ public class GitHubClientService {
         if (node == null || !node.has("content")) {
             return "";
         }
-        String encoded = node.get("content").asText().replace("\n", "");
-        return new String(Base64.getDecoder().decode(encoded));
+        String encoded = node.get("content").asText();
+        return new String(Base64.getMimeDecoder().decode(encoded));
     }
 
     public List<Map<String, Object>> listPullRequests(String accessToken, String owner, String repo) {

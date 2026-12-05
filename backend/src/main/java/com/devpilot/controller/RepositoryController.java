@@ -12,6 +12,7 @@ import com.devpilot.security.TokenEncryptionService;
 import com.devpilot.service.GitHubClientService;
 import com.devpilot.service.RepoSyncService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -21,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/repos")
 @RequiredArgsConstructor
@@ -85,15 +87,43 @@ public class RepositoryController {
                         .syncStatus("PENDING")
                         .build()));
 
+        syncBranchesFromGitHub(user, repo);
         return repo;
     }
 
     @GetMapping("/{repoId}/branches")
     public List<RepoBranch> listBranches(@PathVariable UUID repoId, Authentication authentication) {
         UUID userId = (UUID) authentication.getPrincipal();
-        repositoryEntityRepository.findByIdAndUserId(repoId, userId)
+        RepositoryEntity repo = repositoryEntityRepository.findByIdAndUserId(repoId, userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Repository not found"));
-        return repoBranchRepository.findByRepositoryIdOrderByBranchNameAsc(repoId);
+
+        List<RepoBranch> existing = repoBranchRepository.findByRepositoryIdOrderByBranchNameAsc(repoId);
+        if (existing.size() <= 1) {
+            userRepository.findById(userId).ifPresent(user -> syncBranchesFromGitHub(user, repo));
+            existing = repoBranchRepository.findByRepositoryIdOrderByBranchNameAsc(repoId);
+        }
+        return existing;
+    }
+
+    private void syncBranchesFromGitHub(User user, RepositoryEntity repo) {
+        try {
+            String token = tokenEncryptionService.decrypt(user.getEncryptedAccessToken());
+            List<Map<String, Object>> ghBranches = gitHubClientService.listBranches(token, repo.getOwner(), repo.getName());
+            if (ghBranches == null) return;
+            for (Map<String, Object> ghBranch : ghBranches) {
+                Object nameObj = ghBranch.get("name");
+                if (nameObj == null) continue;
+                String branchName = String.valueOf(nameObj);
+                repoBranchRepository.findByRepositoryIdAndBranchName(repo.getId(), branchName)
+                        .orElseGet(() -> repoBranchRepository.save(RepoBranch.builder()
+                                .repository(repo)
+                                .branchName(branchName)
+                                .syncStatus("PENDING")
+                                .build()));
+            }
+        } catch (Exception ex) {
+            log.warn("Failed to sync branches from GitHub for {}", repo.getFullName(), ex);
+        }
     }
 
     @PostMapping("/{repoId}/branches/{branchName}/sync")

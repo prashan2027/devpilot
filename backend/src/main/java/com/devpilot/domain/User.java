@@ -1,5 +1,6 @@
 package com.devpilot.domain;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -30,6 +31,7 @@ public class User {
     @Column(name = "avatar_url")
     private String avatarUrl;
 
+    @JsonIgnore
     @Column(name = "encrypted_access_token", nullable = false)
     private String encryptedAccessToken;
 

@@ -27,6 +27,15 @@ public class CodeSearchService {
         jdbcTemplate.update("DELETE FROM code_chunks WHERE file_id = ?", fileId);
     }
 
+    public int countChunksForBranch(UUID branchId) {
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM code_chunks WHERE branch_id = ?",
+                Integer.class,
+                branchId
+        );
+        return count != null ? count : 0;
+    }
+
     public void insertChunk(
             UUID repoId,
             UUID branchId,

@@ -3,9 +3,10 @@ package com.devpilot.controller;
 import com.devpilot.domain.User;
 import com.devpilot.repository.UserRepository;
 import com.devpilot.security.JwtAuthFilter;
-import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,6 +25,9 @@ public class AuthController {
 
     private final UserRepository userRepository;
 
+    @Value("${devpilot.frontend-url}")
+    private String frontendUrl;
+
     @GetMapping("/me")
     public Map<String, Object> me(Authentication authentication) {
         UUID userId = (UUID) authentication.getPrincipal();
@@ -41,11 +45,10 @@ public class AuthController {
 
     @PostMapping("/logout")
     public Map<String, String> logout(HttpServletResponse response) {
-        Cookie cookie = new Cookie(JwtAuthFilter.AUTH_COOKIE_NAME, "");
-        cookie.setHttpOnly(true);
-        cookie.setPath("/");
-        cookie.setMaxAge(0);
-        response.addCookie(cookie);
+        response.addHeader(
+                HttpHeaders.SET_COOKIE,
+                JwtAuthFilter.buildAuthCookie("", frontendUrl, 0).toString()
+        );
         return Map.of("status", "logged_out");
     }
 }

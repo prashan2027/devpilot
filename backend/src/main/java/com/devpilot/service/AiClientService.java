@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Flux;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -17,9 +18,11 @@ public class AiClientService {
 
     private final WebClient webClient;
     private final ObjectMapper objectMapper;
+    private final String baseUrl;
     private final String apiKey;
     private final String chatModel;
     private final String embeddingModel;
+    private final int embeddingDimensions;
 
     public AiClientService(
             WebClient.Builder builder,
@@ -27,13 +30,19 @@ public class AiClientService {
             @Value("${devpilot.ai.base-url}") String baseUrl,
             @Value("${devpilot.ai.api-key}") String apiKey,
             @Value("${devpilot.ai.chat-model}") String chatModel,
-            @Value("${devpilot.ai.embedding-model}") String embeddingModel
+            @Value("${devpilot.ai.embedding-model}") String embeddingModel,
+            @Value("${devpilot.ai.embedding-dimensions:768}") int embeddingDimensions
     ) {
-        this.webClient = builder.baseUrl(baseUrl).build();
+        this.webClient = builder
+                .baseUrl(baseUrl)
+                .codecs(c -> c.defaultCodecs().maxInMemorySize(16 * 1024 * 1024))
+                .build();
         this.objectMapper = objectMapper;
+        this.baseUrl = baseUrl == null ? "" : baseUrl;
         this.apiKey = apiKey;
         this.chatModel = chatModel;
         this.embeddingModel = embeddingModel;
+        this.embeddingDimensions = embeddingDimensions;
     }
 
     public boolean isConfigured() {
@@ -45,18 +54,25 @@ public class AiClientService {
             throw new IllegalStateException("AI_API_KEY is not configured");
         }
 
+        Map<String, Object> body = new HashMap<>();
+        body.put("model", embeddingModel);
+        body.put("input", input);
+        if (embeddingDimensions > 0 && !baseUrl.contains("ollama")) {
+            body.put("dimensions", embeddingDimensions);
+        }
+
         JsonNode response = webClient.post()
                 .uri("/embeddings")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + apiKey)
                 .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(Map.of(
-                        "model", embeddingModel,
-                        "input", input
-                ))
+                .bodyValue(body)
                 .retrieve()
                 .bodyToMono(JsonNode.class)
                 .block();
 
+        if (response == null || response.path("data").isEmpty()) {
+            throw new IllegalStateException("Embedding response did not contain data");
+        }
         JsonNode vectorNode = response.path("data").get(0).path("embedding");
         float[] vector = new float[vectorNode.size()];
         for (int i = 0; i < vectorNode.size(); i++) {
@@ -114,23 +130,32 @@ public class AiClientService {
                 .bodyToMono(JsonNode.class)
                 .block();
 
+        if (response == null || response.path("choices").isEmpty()) {
+            return "";
+        }
         return response.path("choices").get(0).path("message").path("content").asText("");
     }
 
-    private Flux<String> extractDeltaTokens(String line) {
-        String trimmed = line.trim();
-        if (trimmed.startsWith("data:")) {
-            trimmed = trimmed.substring(5).trim();
-        }
-        if (trimmed.isEmpty() || "[DONE]".equals(trimmed)) {
+    private Flux<String> extractDeltaTokens(String chunk) {
+        if (chunk == null || chunk.isBlank()) {
             return Flux.empty();
         }
-        try {
-            JsonNode node = objectMapper.readTree(trimmed);
-            String content = node.path("choices").path(0).path("delta").path("content").asText("");
-            return content.isEmpty() ? Flux.empty() : Flux.just(content);
-        } catch (Exception ex) {
-            return Flux.empty();
-        }
+        String[] lines = chunk.split("\\r?\\n");
+        return Flux.fromArray(lines).flatMap(line -> {
+            String trimmed = line.trim();
+            if (trimmed.startsWith("data:")) {
+                trimmed = trimmed.substring(5).trim();
+            }
+            if (trimmed.isEmpty() || "[DONE]".equals(trimmed)) {
+                return Flux.empty();
+            }
+            try {
+                JsonNode node = objectMapper.readTree(trimmed);
+                String content = node.path("choices").path(0).path("delta").path("content").asText("");
+                return content.isEmpty() ? Flux.empty() : Flux.just(content);
+            } catch (Exception ex) {
+                return Flux.empty();
+            }
+        });
     }
 }
