@@ -1,0 +1,50 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: devpilot-backend
+
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:${POSTGRES_PORT:5432}/${POSTGRES_DB:devpilot}}
+    username: ${POSTGRES_USER:devpilot}
+    password: ${POSTGRES_PASSWORD:devpilot_secret}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+  security:
+    oauth2:
+      client:
+        registration:
+          github:
+            client-id: ${GITHUB_CLIENT_ID:demo-client-id}
+            client-secret: ${GITHUB_CLIENT_SECRET:demo-client-secret}
+            scope:
+              - read:user
+              - user:email
+              - repo
+
+devpilot:
+  frontend-url: ${FRONTEND_URL:http://localhost:5173}
+  jwt:
+    secret: ${APP_JWT_SECRET:change-this-to-a-long-random-secret-key-at-least-32-chars}
+    expiration-ms: 604800000 # 7 days
+  encryption:
+    key: ${APP_TOKEN_ENCRYPTION_KEY:0123456789abcdef0123456789abcdef}
+  ai:
+    api-key: ${AI_API_KEY:}
+    base-url: ${AI_BASE_URL:https://api.openai.com/v1}
+    chat-model: ${AI_CHAT_MODEL:gpt-4o-mini}
+    embedding-model: ${AI_EMBEDDING_MODEL:text-embedding-3-small}
+    embedding-dimensions: ${AI_EMBEDDING_DIMENSIONS:1536}
