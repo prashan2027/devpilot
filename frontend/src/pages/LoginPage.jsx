@@ -1,4 +1,5 @@
 import { Terminal } from 'lucide-react';
+import { API_BASE_URL } from '../api/client';
 
 export function LoginPage() {
   return (
@@ -19,7 +20,7 @@ export function LoginPage() {
           AI-powered GitHub assistant for multi-branch RAG code search, streaming answers with citations, and automated PR reviews.
         </p>
         <a
-          href="/oauth2/authorization/github"
+          href={`${API_BASE_URL}/oauth2/authorization/github`}
           style={{
             display: 'inline-block',
             background: '#2563eb',

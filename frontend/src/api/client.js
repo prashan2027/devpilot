@@ -1,8 +1,11 @@
+export const API_BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+
 /**
  * Centralized HTTP client for Devpilot backend API calls.
  */
 export async function apiRequest(path, options = {}) {
-  const response = await fetch(path, {
+  const url = path.startsWith('/') ? `${API_BASE_URL}${path}` : path;
+  const response = await fetch(url, {
     credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
